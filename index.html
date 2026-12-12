@@ -1211,11 +1211,11 @@ function render(){
       var dow=(fd+d-1)%7;
       h+='<div class="day-cell'+(isToday?" today":"")+'" onclick="showDayPopup('+state.year+','+state.month+','+d+')">';
       h+='<div class="dn'+(dow===0?" sun":"")+(dow===6?" sat":"")+'">'+d+(isToday?'<span class="tb">TODAY</span>':"")+'</div>';
-      evs.slice(0,3).forEach(function(e){
+      evs.slice(0,4).forEach(function(e){
         var c=catC(e.category);
         h+='<div class="de'+(e.important?" imp":"")+'" style="background:'+c.bg+';color:'+c.tx+';border-left-color:'+c.bd+'" onclick="event.stopPropagation();showModal('+e.id+')">'+e.icon+' '+(e.title.length>14?esc(e.title.slice(0,14))+"…":esc(e.title))+'</div>';
       });
-      if(evs.length>3)h+='<div class="dm" onclick="event.stopPropagation();showDayPopup('+state.year+','+state.month+','+d+')">+'+(evs.length-3)+'개</div>';
+      if(evs.length>4)h+='<div class="dm" onclick="event.stopPropagation();showDayPopup('+state.year+','+state.month+','+d+')">+'+(evs.length-4)+'개</div>';
       h+='</div>';
     }
     h+='</div>';
