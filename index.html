@@ -1529,7 +1529,7 @@ function loadIndexSchedule(){
     inds.forEach(function(ind){var sc=SCH[ind.id];if(sc.type==="daily"||sc.type==="bday")return;
       ixUpcoming(sc,from,to).forEach(function(o){(byDate[o[0]]=byDate[o[0]]||[]).push({ind:ind,sc:sc,approx:o[1]})})});
     var evs=Object.keys(byDate).sort().map(function(ds,k){var L=byDate[ds];var names=L.map(function(x){return x.ind.name});
-      var title="📈 Index 지표 업데이트 "+L.length+"개 — "+names.slice(0,2).join(", ")+(L.length>2?" 외 "+(L.length-2)+"개":"");
+      var title=names[0]+(L.length>1?" 외 "+(L.length-1)+"개":"")+" · 지표 업데이트";
       var memo="대시보드 Index 탭 지표의 업데이트 예정일입니다(자동 표시 · 저장되지 않음).\n\n"+L.map(function(x){return"• "+x.ind.name+(x.ind.company?" ["+x.ind.company+"]":"")+(x.approx?" (예상)":"")+"\n   "+(x.sc.text||"")}).join("\n");
       return{id:900000+k,date:ds,title:title,company:"Index 지표",category:"지표",icon:"📈",memo:memo,link:"https://whysosary-dot.github.io/stock-valuation/#index",important:false,_ix:true}});
     state.events=(state.events||[]).filter(function(e){return !e._ix}).concat(evs);
