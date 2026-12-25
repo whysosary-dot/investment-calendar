@@ -238,7 +238,8 @@ var CATS={
   "산업":{bg:"rgba(0,122,255,.08)",bd:"#007aff",tx:"#0040dd",dt:"#007aff"},
   "기업":{bg:"rgba(175,82,222,.08)",bd:"#af52de",tx:"#8944ab",dt:"#af52de"},
   "매크로":{bg:"rgba(142,142,147,.08)",bd:"#8e8e93",tx:"#48484a",dt:"#8e8e93"},
-  "기타":{bg:"rgba(174,174,178,.08)",bd:"#aeaeb2",tx:"#636366",dt:"#aeaeb2"}
+  "기타":{bg:"rgba(174,174,178,.08)",bd:"#aeaeb2",tx:"#636366",dt:"#aeaeb2"},
+  "지표":{bg:"rgba(15,118,110,.08)",bd:"#0f766e",tx:"#0b5c56",dt:"#0f766e"}
 };
 var CAT_LIST=Object.keys(CATS);
 var ICONS=["📊","🚢","📜","📈","🏢","💰","🌐","🗳️","⚡","🔔","📌","🎯","💡","🔥","⭐"];
@@ -1108,7 +1109,7 @@ function loadState(){
 }
 function save(){
   try{
-    localStorage.setItem("ivcal_ev",JSON.stringify(state.events));
+    localStorage.setItem("ivcal_ev",JSON.stringify(state.events.filter(function(e){return !e._ix})));
     localStorage.setItem("ivcal_co",JSON.stringify(state.companies));
     localStorage.setItem("ivcal_v",String(DATA_VER));
   }catch(x){}
@@ -1503,8 +1504,43 @@ function toggleSb(){state.sbCollapsed=!state.sbCollapsed;render()}
 // 월 이동은 상단 화살표(prevMonth/nextMonth) 버튼으로만 가능
 
 // ── Init ──
+
+// ── Index 탭 지표 업데이트 일정 자동 표시 ──
+// 대시보드 Index 탭(invest-index 저장소)의 IND_SCHEDULE 을 읽어, 지금 탭에 있는 지표의 다음 업데이트 예정일을 날짜별로 묶어 보여 준다.
+// 저장하지 않고 열 때마다 새로 계산하므로 지표를 넣고 빼면 캘린더도 따라 바뀐다. 매일·평일 갱신 지표는 제외(매일 표시되면 달력이 묻힘).
+function ixExtractObj(txt,marker){var i=txt.indexOf(marker);if(i<0)return{};var st=txt.indexOf("{",i),d=0,q=null,e=false;
+  for(var j=st;j<txt.length;j++){var c=txt[j];if(q){if(e)e=false;else if(c==="\\")e=true;else if(c===q)q=null;continue}
+    if(c==='"'||c==="'"||c==="`"){q=c;continue}if(c==="{")d++;else if(c==="}"){d--;if(!d){try{return new Function("return "+txt.slice(st,j+1))()}catch(x){return{}}}}}return{}}
+function ixYmd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function ixUpcoming(sc,from,to){var out=[],d;
+  if(sc.type==="weekly"){d=new Date(from);while(d.getDay()!==sc.dow)d.setDate(d.getDate()+1);for(;d<=to;d.setDate(d.getDate()+7))out.push([ixYmd(d),false])}
+  else if(sc.type==="monthly"){for(var k=-1;k<=3;k++){d=new Date(from.getFullYear(),from.getMonth()+k,sc.day);if(d>=from&&d<=to)out.push([ixYmd(d),!!sc.approx])}
+    (sc.dates||[]).forEach(function(x){var dx=new Date(x+"T00:00:00");if(dx>=from&&dx<=to){out=out.filter(function(o){return o[0].slice(0,7)!==x.slice(0,7)});out.push([x,false])}})}
+  else if(sc.type==="quarterly"){for(var y=from.getFullYear()-1;y<=from.getFullYear()+1;y++)[[2,31],[4,15],[7,14],[10,14]].forEach(function(md){d=new Date(y,md[0],md[1]);if(d>=from&&d<=to)out.push([ixYmd(d),true])})}
+  return out}
+function loadIndexSchedule(){
+  fetch("https://raw.githubusercontent.com/whysosary-dot/invest-index/main/index.html?t="+Math.floor(Date.now()/300000),{cache:"no-store"}).then(function(r){return r.ok?r.text():""}).then(function(html){
+    if(!html)return;var SCH=ixExtractObj(html,"const IND_SCHEDULE");
+    var a=html.indexOf("const INDICATORS"),b=html.indexOf("const IND_SCHEDULE");var body=html.slice(a,b>a?b:html.length);
+    var re=/"?id"?:\s*"([a-z0-9_]+)"/g,m,inds=[];
+    while((m=re.exec(body))){var seg=body.slice(m.index,m.index+900);var nm=/"?name"?:\s*"([^"]+)"/.exec(seg),co=/"?company"?:\s*"([^"]+)"/.exec(seg);
+      if(nm&&SCH[m[1]]&&!inds.some(function(x){return x.id===m[1]}))inds.push({id:m[1],name:nm[1],company:co?co[1]:""})}
+    var t=new Date();t.setHours(0,0,0,0);var from=new Date(t);from.setDate(t.getDate()-7);var to=new Date(t);to.setDate(t.getDate()+90);var byDate={};
+    inds.forEach(function(ind){var sc=SCH[ind.id];if(sc.type==="daily"||sc.type==="bday")return;
+      ixUpcoming(sc,from,to).forEach(function(o){(byDate[o[0]]=byDate[o[0]]||[]).push({ind:ind,sc:sc,approx:o[1]})})});
+    var evs=Object.keys(byDate).sort().map(function(ds,k){var L=byDate[ds];var names=L.map(function(x){return x.ind.name});
+      var title="📈 Index 지표 업데이트 "+L.length+"개 — "+names.slice(0,2).join(", ")+(L.length>2?" 외 "+(L.length-2)+"개":"");
+      var memo="대시보드 Index 탭 지표의 업데이트 예정일입니다(자동 표시 · 저장되지 않음).\n\n"+L.map(function(x){return"• "+x.ind.name+(x.ind.company?" ["+x.ind.company+"]":"")+(x.approx?" (예상)":"")+"\n   "+(x.sc.text||"")}).join("\n");
+      return{id:900000+k,date:ds,title:title,company:"Index 지표",category:"지표",icon:"📈",memo:memo,link:"https://whysosary-dot.github.io/stock-valuation/#index",important:false,_ix:true}});
+    state.events=(state.events||[]).filter(function(e){return !e._ix}).concat(evs);
+    if(evs.length&&state.companies&&state.companies.indexOf("Index 지표")<0)state.companies.push("Index 지표");
+    render();
+  }).catch(function(){});
+}
 loadState();
+if(state.events)state.events=state.events.filter(function(e){return !e._ix});
 render();
+loadIndexSchedule();
 document.getElementById("fabBtn").onclick=function(){openForm(null)};
 document.getElementById("searchInput").oninput=function(){state.search=this.value;render()};
 </script>
